@@ -1818,8 +1818,9 @@ body.entry-loading-open {
 }
 
 .ticket-entry-button.is-entered {
-  background: #e63264;
-  border-color: #e63264;
+  /* 入場済みの色: 個別指定(--ticket-admitted-color)があればそれ、なければチケット画面の色、どちらも無ければ本物の既定の赤 */
+  background: var(--ticket-admitted-color, var(--ticket-color, #e63264));
+  border-color: var(--ticket-admitted-color, var(--ticket-color, #e63264));
   font-size: 14px;
   display: block;
   padding: 6px 12px 6px 40px;
@@ -2573,6 +2574,7 @@ window.applyAdmittedClockColor = function () {
     r.setProperty('--ticket-clock-bg', c);
     r.setProperty('--ticket-clock-shadow', '0 0 0 3px ' + c);
     r.setProperty('--ticket-clock-track', c);
+    r.setProperty('--ticket-admitted-color', c);
   } catch (e) {}
 };
 </script>
