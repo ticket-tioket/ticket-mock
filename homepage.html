@@ -2166,6 +2166,128 @@ body.entry-loading-open {
 }
 .monkey-overlay.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
 .monkey-overlay img { width: 60vw; max-width: 320px; height: auto; display: block; }
+
+/* =========================================================
+  入場受付ダイアログ(本物の .c-dialog のCSSどおり)
+  ・幅600px(スマホは 画面幅-32px)、角丸6px、影、中央表示、背景は黒50%
+  ・ヘッダー:余白 30px 30px 20px、左に緑の縦線つき見出し(16px・太字・#3c8686)、右端に×(21px・太字・薄い)
+  ・本文:左右30px、中央寄せ / ボタン枠:上20px・下30px・左右30px、ボタン同士10px
+========================================================= */
+.entry-confirm-overlay {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+  transition: opacity 0.3s ease-out, visibility 0.3s ease-out !important;
+}
+.entry-confirm-overlay .c-dlg {
+  display: flex !important;
+  flex-direction: column;
+  position: relative;
+  box-sizing: border-box;
+  width: 600px !important;
+  max-width: calc(100vw - 32px) !important;
+  max-height: calc(100vh - 60px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none;
+  border-radius: 6px !important;
+  background: #fff;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+  color: #333;
+  text-align: left;
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+@media screen and (max-width: 767px) {
+  .entry-confirm-overlay .c-dlg { width: calc(100vw - 32px) !important; }
+}
+.c-dlg__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30px 30px 20px;
+}
+.c-dlg__title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #3c8686;
+  text-align: left;
+}
+.c-dlg__title::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 20px;
+  margin-right: 10px;
+  background-color: #3c8686;
+}
+.c-dlg__close {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 0 0 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 21px;
+  line-height: 1;
+  font-weight: bold;
+  color: #333;
+  opacity: 0.2;
+  cursor: pointer;
+}
+.c-dlg__close:hover, .c-dlg__close:focus { opacity: 0.5; }
+.c-dlg__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0 30px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.c-dlg__body p { margin: 0; font-size: 14px; line-height: 1.6; }
+.c-dlg__body.text-center { text-align: center; }
+.c-dlg__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 30px 30px;
+}
+.c-dlg__actions .u-col { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.c-dlg .adm-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 200px;
+  min-width: 180px;
+  height: 44px;
+  margin: 0 auto;
+  padding: 0;
+  border-radius: 6px;
+  border: solid 1px #3399cc;
+  background-color: #3399cc;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.c-dlg .adm-btn:hover { opacity: 0.6; }
+.c-dlg .adm-btn.negative-color { border: solid 1px #808080; background-color: transparent; color: #808080; }
+.c-dlg .adm-btn.close-color { border: none; background-color: transparent; color: #808080; }
 </style>
 </head>
 <body class="">
@@ -2549,33 +2671,36 @@ body.entry-loading-open {
 </nav>
 </div>
 <div class="entry-confirm-overlay" id="entryConfirmModal">
-<div class="entry-confirm-box">
-<button class="entry-confirm-close" id="entryConfirmCloseButton" type="button">×</button>
-<p class="entry-confirm-title">入場受付をしますか？</p>
-<p class="entry-confirm-text">
-      この操作は取り消しができません。<br>
-      受付スタッフ以外は操作しないでください。
-    </p>
-<button class="entry-confirm-complete" id="entryCompleteButton" type="button">
-      受付完了
-    </button>
-<button class="entry-confirm-cancel" id="entryCancelButton" type="button">
-      キャンセル
-    </button>
+<div class="entry-confirm-box c-dlg" id="admission-request-modal">
+<div class="c-dlg__header">
+<h2 class="c-dlg__title">入場受付をしますか？</h2>
+<button class="c-dlg__close" id="entryConfirmCloseButton" type="button">×</button>
+</div>
+<div class="c-dlg__body text-center">
+<p>この操作は取り消しができません。<br>受付スタッフ以外は操作しないでください。</p>
+</div>
+<div class="c-dlg__actions">
+<div class="u-col u-gap-sm">
+<button class="adm-btn center-button" id="entryCompleteButton" type="button" style="width:auto;height:88px">受付完了</button>
+<button class="adm-btn negative-color" id="entryCancelButton" type="button">キャンセル</button>
+</div>
+</div>
 </div>
 </div>
 <div class="entry-confirm-overlay" id="enteredNoticeModal">
-<div class="entry-confirm-box entered-notice-box">
-<button class="entry-confirm-close" id="enteredNoticeCloseButton" type="button">×</button>
-<p class="entered-notice-title">このチケットは入場済みです</p>
-<p class="entered-notice-text">
-      このチケットは既に入場済みです。<br>
-      誤ってチェックインをした方は<br>
-      イベント主催者にお問い合わせください。
-    </p>
-<button class="entered-notice-button" id="enteredNoticeOkButton" type="button">
-      閉じる
-    </button>
+<div class="entry-confirm-box c-dlg entered-notice-box" id="admission-complete-modal">
+<div class="c-dlg__header">
+<h2 class="c-dlg__title">このチケットは入場済みです</h2>
+<button class="c-dlg__close" id="enteredNoticeCloseButton" type="button">×</button>
+</div>
+<div class="c-dlg__body text-center">
+<p>このチケットは既に入場済みです。<br>誤ってチェックインをした方は<br>イベント主催者にお問い合わせください。</p>
+</div>
+<div class="c-dlg__actions">
+<div class="u-col u-gap-sm">
+<button class="adm-btn close-color" id="enteredNoticeOkButton" type="button">閉じる</button>
+</div>
+</div>
 </div>
 </div>
 </div>
