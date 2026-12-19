@@ -736,6 +736,7 @@
         }
 
         // チケット名の取り方(ページの作りが複数あるため、順に試す)
+        //   0) .c-ordering-btn__band__name(帯に券種名が入っている新しい作り)
         //   1) .c-ordering-ticket-name(購入済みなどの作り)
         //   2) .c-ordering-btn__content__name から、日付の欄(.play-date-label)と金額を除いた先頭の文字
         //   3) 上で取れない/日付や金額になってしまうときは、#event-ticket の見出し(h6)の中のチケット名
@@ -743,6 +744,12 @@
           return !t || /^\d{4}年/.test(t) || /開場/.test(t) && /\d{1,2}:\d{2}/.test(t) || /^[\d,]+\s*円/.test(t) || /円$/.test(t) && /\d{1,2}:\d{2}/.test(t);
         }
         function ticketNameOf(btn) {
+          // 新しい作り: 上の帯(.c-ordering-btn__band__name)に券種名がそのまま入っている(受付状況は別のspan)
+          const band = btn.querySelector('.c-ordering-btn__band__name');
+          if (band) {
+            const t = band.textContent.replace(/\s+/g, ' ').trim();
+            if (!looksLikeNotName(t)) return t;
+          }
           const direct = btn.querySelector('.c-ordering-ticket-name');
           if (direct) {
             const t = direct.textContent.replace(/\s+/g, ' ').trim();
