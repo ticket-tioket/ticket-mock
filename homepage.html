@@ -2670,6 +2670,23 @@ body.entry-loading-open {
 </button>
 </nav>
 </div>
+<div class="entry-confirm-overlay" id="seatEditModal">
+<div class="entry-confirm-box c-dlg">
+<div class="c-dlg__header">
+<h2 class="c-dlg__title">整理番号を変更</h2>
+<button class="c-dlg__close" id="seatEditCloseButton" type="button">×</button>
+</div>
+<div class="c-dlg__body text-center">
+<input id="seatEditInput" type="text" autocomplete="off" style="width:100%; box-sizing:border-box; padding:10px; font-size:16px; text-align:center; border:1px solid #ccc; border-radius:6px;">
+</div>
+<div class="c-dlg__actions">
+<div class="u-col u-gap-sm">
+<button class="adm-btn" id="seatEditSaveButton" type="button">変更する</button>
+<button class="adm-btn negative-color" id="seatEditCancelButton" type="button">キャンセル</button>
+</div>
+</div>
+</div>
+</div>
 <div class="entry-confirm-overlay" id="entryConfirmModal">
 <div class="entry-confirm-box c-dlg" id="admission-request-modal">
 <div class="c-dlg__header">
@@ -3148,6 +3165,42 @@ updateActiveIcon(0);
 setInterval(updateTicketClock, 1000);
 
 reflectSavedTicketNumber();
+  // 整理番号を3回連続タップすると変更できる(変更した番号はもぎり後も、マイページを開き直しても使われる)
+  (function () {
+    var seatModal = document.getElementById('seatEditModal');
+    var seatInput = document.getElementById('seatEditInput');
+    if (!seatModal || !seatInput) return;
+    function closeSeat() { seatModal.classList.remove('is-open'); }
+    function openSeat() {
+      var cur = (document.getElementById('displayTicketSeat') || {}).textContent || '';
+      seatInput.value = cur.trim();
+      seatModal.classList.add('is-open');
+      setTimeout(function () { seatInput.focus(); seatInput.select(); }, 50);
+    }
+    function saveSeat() {
+      var v = seatInput.value.trim();
+      if (!v) { closeSeat(); return; }
+      try { localStorage.setItem('userInput', v); } catch (e) {}
+      reflectSavedTicketNumber();
+      closeSeat();
+    }
+    document.getElementById('seatEditSaveButton').addEventListener('click', saveSeat);
+    document.getElementById('seatEditCancelButton').addEventListener('click', closeSeat);
+    document.getElementById('seatEditCloseButton').addEventListener('click', closeSeat);
+    seatInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveSeat(); });
+    ['displayTicketSeat', 'displayReceptionNumber'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var count = 0, timer = null;
+      el.addEventListener('click', function () {
+        count++;
+        clearTimeout(timer);
+        timer = setTimeout(function () { count = 0; }, 500);
+        if (count >= 3) { count = 0; clearTimeout(timer); openSeat(); }
+      });
+    });
+  })();
+
 reflectSavedProfile();
 reflectSavedEvent();
 </script>
