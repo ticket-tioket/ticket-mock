@@ -896,6 +896,70 @@
     });
     admClockPicker.addEventListener('input', function () { goLink.classList.add('disabled'); });
 
+    // ---- 画像から色を拾う(スポイト) ----
+    // 色の「自由に選ぶ…」の下に出る。画像を選んで、色を取りたい場所をタップ/クリックすると、
+    // そのカラーコードが出て、そのまま色に入る。(タップした点のまわり5×5ピクセルの平均)
+    function attachEyedropper(pickerEl, selectEl) {
+      const box = document.createElement('div');
+      box.style.cssText = 'display:none; margin:6px 0 10px; padding:10px; border:1px solid #ddd; border-radius:6px; background:#fafafa;';
+      box.innerHTML =
+        '<div style="font-size:13px; margin-bottom:6px;">画像から色を拾う:画像を選んで、取りたい場所をタップ</div>' +
+        '<input type="file" accept="image/*" style="width:100%; margin-bottom:8px;">' +
+        '<div style="position:relative; display:none;"><canvas style="max-width:100%; display:block; border-radius:4px; touch-action:manipulation; cursor:crosshair;"></canvas>' +
+        '<div class="eyeMark" style="position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border:2px solid #fff; border-radius:50%; box-shadow:0 0 0 1px #000, inset 0 0 0 1px #000; pointer-events:none; display:none;"></div></div>' +
+        '<div class="eyeResult" style="display:none; align-items:center; gap:10px; margin-top:8px;">' +
+        '<span class="eyeSwatch" style="width:36px; height:36px; border-radius:6px; border:1px solid #999;"></span>' +
+        '<code class="eyeCode" style="font-size:16px; font-weight:bold;"></code>' +
+        '<span style="font-size:12px; color:#666;">→ この色を入れました</span></div>';
+      pickerEl.insertAdjacentElement('afterend', box);
+      const file = box.querySelector('input[type=file]');
+      const wrap = box.querySelector('canvas').parentNode;
+      const canvas = box.querySelector('canvas');
+      const mark = box.querySelector('.eyeMark');
+      const result = box.querySelector('.eyeResult');
+      const swatch = box.querySelector('.eyeSwatch');
+      const code = box.querySelector('.eyeCode');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      function sync() { box.style.display = selectEl.value === 'custom' ? 'block' : 'none'; }
+      selectEl.addEventListener('change', sync); sync();
+      file.addEventListener('change', function () {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        const url = URL.createObjectURL(f);
+        const img = new Image();
+        img.onload = function () {
+          const maxW = 1000;
+          const sc = Math.min(1, maxW / img.naturalWidth);
+          canvas.width = Math.round(img.naturalWidth * sc);
+          canvas.height = Math.round(img.naturalHeight * sc);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          wrap.style.display = 'block'; mark.style.display = 'none'; result.style.display = 'none';
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      });
+      function hex(n) { return ('0' + n.toString(16)).slice(-2); }
+      canvas.addEventListener('click', function (e) {
+        const r = canvas.getBoundingClientRect();
+        const x = Math.round((e.clientX - r.left) * canvas.width / r.width);
+        const y = Math.round((e.clientY - r.top) * canvas.height / r.height);
+        const x0 = Math.max(0, x - 2), y0 = Math.max(0, y - 2);
+        const w = Math.min(5, canvas.width - x0), h = Math.min(5, canvas.height - y0);
+        const d = ctx.getImageData(x0, y0, w, h).data;
+        let R = 0, G = 0, B = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) continue; R += d[i]; G += d[i + 1]; B += d[i + 2]; n++; }
+        if (!n) return;
+        const c = '#' + hex(Math.round(R / n)) + hex(Math.round(G / n)) + hex(Math.round(B / n));
+        pickerEl.value = c;
+        pickerEl.dispatchEvent(new Event('input', { bubbles: true }));
+        mark.style.left = (e.clientX - r.left) + 'px'; mark.style.top = (e.clientY - r.top) + 'px'; mark.style.display = 'block';
+        swatch.style.background = c; code.textContent = c; result.style.display = 'flex';
+      });
+    }
+    attachEyedropper(ticketColorPicker, ticketColorSelect);
+    attachEyedropper(admBtnPicker, admBtnSelect);
+    attachEyedropper(admClockPicker, admClockSelect);
+
     saveAllBtn.addEventListener('click', function () {
       localStorage.setItem('tigetAdmissionMode', admissionModeSelect.value);
       // 自分で選び直したときだけ書き換える(マイページでもぎった状態を、保存で消さないため)
