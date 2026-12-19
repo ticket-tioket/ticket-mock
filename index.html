@@ -302,6 +302,12 @@
     </select>
     <input id="ticketColorPicker" type="color" value="#1cb804" style="height:40px; padding:2px; display:none;">
 
+    <label for="monkeySelect" style="margin-top:16px;">もぎった後の猿の演出</label>
+    <select id="monkeySelect" style="margin-bottom:8px;">
+      <option value="0">出さない</option>
+      <option value="1">出す(本物どおり)</option>
+    </select>
+
     <label for="admBtnSelect" style="margin-top:16px;">入場受付ボタンの色(もぎった後の「入場済み」ボタン)</label>
     <select id="admBtnSelect" style="margin-bottom:8px;">
       <option value="">チケット画面の色にあわせる(本物どおり)</option>
@@ -830,6 +836,10 @@
     window.addEventListener('pageshow', syncAdmittedSelect);
     document.addEventListener('visibilitychange', syncAdmittedSelect);
 
+    const monkeySelect = document.getElementById('monkeySelect');
+    monkeySelect.value = localStorage.getItem('tigetMonkeyEffect') === '1' ? '1' : '0';
+    monkeySelect.addEventListener('change', function () { goLink.classList.add('disabled'); });
+
     const admBtnSelect = document.getElementById('admBtnSelect');
     const admBtnPicker = document.getElementById('admBtnPicker');
     admBtnSelect.addEventListener('change', function () {
@@ -851,6 +861,7 @@
       // 自分で選び直したときだけ書き換える(マイページでもぎった状態を、保存で消さないため)
       if (admittedTouched) localStorage.setItem('tigetAdmitted', admittedSelect.value === '1' ? '1' : '');
       admittedTouched = false;
+      localStorage.setItem('tigetMonkeyEffect', monkeySelect.value);
       localStorage.setItem('tigetAdmittedButtonColor', admBtnSelect.value === 'custom' ? admBtnPicker.value : admBtnSelect.value);
       localStorage.setItem('tigetAdmittedClockColor', admClockSelect.value === 'custom' ? admClockPicker.value : admClockSelect.value);
       localStorage.setItem('tigetColor', currentTicketColor());
@@ -892,7 +903,7 @@
 <script>
 /* 共有リンク:保存した内容をURLの「#share=」の後ろに入れる(サーバーには送られない)。相手は homepage.html だけ開く */
 (function () {
-  var KEYS = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor"];
+  var KEYS = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect"];
   var box = document.getElementById('shareLinkBox');
   var copyBtn = document.getElementById('copyShareBtn');
   function b64url(str) {
