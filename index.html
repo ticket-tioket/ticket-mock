@@ -864,13 +864,13 @@
     try { admissionModeSelect.value = localStorage.getItem('tigetAdmissionMode') || 'tap'; } catch (e) {}
     admissionModeSelect.addEventListener('change', function () { goLink.classList.add('disabled'); });
     const admittedSelect = document.getElementById('admittedSelect');
-    try { admittedSelect.value = localStorage.getItem('tigetAdmitted') === '1' ? '1' : '0'; } catch (e) {}
+    admittedSelect.value = '0'; // 開いたときは必ず「もぎり前」
     let admittedTouched = false;
     admittedSelect.addEventListener('change', function () { admittedTouched = true; goLink.classList.add('disabled'); });
     // マイページでもぎった結果を、戻ってきたときに選択へ反映する(自分で選び直している間は触らない)
     function syncAdmittedSelect() {
       if (admittedTouched) return;
-      try { admittedSelect.value = localStorage.getItem('tigetAdmitted') === '1' ? '1' : '0'; } catch (e) {}
+      // 「もぎり前」が標準。マイページでもぎっても、こちらの選択は自動では変えない
     }
     window.addEventListener('focus', syncAdmittedSelect);
     window.addEventListener('pageshow', syncAdmittedSelect);
@@ -962,8 +962,8 @@
 
     saveAllBtn.addEventListener('click', function () {
       localStorage.setItem('tigetAdmissionMode', admissionModeSelect.value);
-      // 自分で選び直したときだけ書き換える(マイページでもぎった状態を、保存で消さないため)
-      if (admittedTouched) localStorage.setItem('tigetAdmitted', admittedSelect.value === '1' ? '1' : '');
+      // 保存すると、選択のとおりになる(標準は「もぎり前」)
+      localStorage.setItem('tigetAdmitted', admittedSelect.value === '1' ? '1' : '');
       admittedTouched = false;
       localStorage.setItem('tigetMonkeyEffect', monkeySelect.value);
       localStorage.setItem('tigetAdmittedButtonColor', admBtnSelect.value === 'custom' ? admBtnPicker.value : admBtnSelect.value);
