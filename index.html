@@ -515,7 +515,10 @@
     }
 
     function normalizeShowtime(raw) {
-      const m = String(raw || '').match(/開場\s*(\d{1,2}):(\d{2}).*?開演\s*(\d{1,2}):(\d{2})/);
+      // 「開場 10:00 / 開演 10:30」と、新しい作りの「10:00開場 / 10:30開演」の両方に対応
+      const text = String(raw || '');
+      const m = text.match(/開場\s*(\d{1,2}):(\d{2}).*?開演\s*(\d{1,2}):(\d{2})/)
+             || text.match(/(\d{1,2}):(\d{2})\s*開場.*?(\d{1,2}):(\d{2})\s*開演/);
       if (!m) return '';
       return '開場 ' + m[1].padStart(2, '0') + ':' + m[2] + '／開演 ' + m[3].padStart(2, '0') + ':' + m[4];
     }
@@ -533,20 +536,48 @@
       }
     }
 
-    // #event-ticket の各 dl から、チケット名ごとの開場・開演を集める(TIGETはチケットごとに時刻を持つ)
+    // #event-ticket の各 dl から、チケット名ごとの開場・開演(と日付)を集める(TIGETはチケットごとに時刻を持つ)
+    //   古い作り: dt に「開場 15:30 / 開演 16:00」
+    //   新しい作り: dd に「2026年12月20日(日) 09:00開場 / 09:30開演」(dt は空)、チケット名は同じ dd の h6
+    let ticketDateMap = {};       // チケット名 → 「2026年12月20日(日)」
     function collectTicketShowtimes(doc) {
       const map = {};
+      ticketDateMap = {};
       doc.querySelectorAll('#event-ticket dl.pg-event__detail__section').forEach(function (dl) {
         const dt = dl.querySelector('.pg-event__detail__title');
+        const dd = dl.querySelector('.pg-event__detail__ticket');
         const h6 = dl.querySelector('.pg-event__detail__ticket__title');
-        const time = dt ? normalizeShowtime(dt.textContent) : '';
+        let ddText = '';
+        if (dd) {
+          const c = dd.cloneNode(true);
+          c.querySelectorAll('.pg-event__detail__ticket__title, p').forEach(function (x) { x.remove(); });
+          ddText = c.textContent.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+        const time = normalizeShowtime(dt ? dt.textContent : '') || normalizeShowtime(ddText);
         if (!time || !h6) return;
         // 「●予約(【前方】観覧チケット ※再入場時１D)」→「【前方】観覧チケット ※再入場時１D」
         const name = h6.textContent.trim().replace(/^[●○◆■]?\s*[^(（]*[(（]/, '').replace(/[)）]\s*$/, '').trim();
-        if (name) map[name] = time;
+        const dm = ddText.match(/(\d{4})年(\d{1,2})月(\d{1,2})日(?:\(([^)]+)\))?/);
+        let dateText = '';
+        if (dm) {
+          const wd = dm[4] || weekdayKanji[new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3])).getDay()];
+          dateText = dm[1] + '年' + dm[2].padStart(2, '0') + '月' + dm[3].padStart(2, '0') + '日(' + wd + ')';
+        }
+        if (name) { map[name] = time; if (dateText) ticketDateMap[name] = dateText; }
         map['\u0000h6:' + h6.textContent.trim()] = time;
       });
       return map;
+    }
+
+    // チケットを選んだとき、そのチケットの日付に合わせる(DAY2のチケットなら12/20、など)
+    function applyTicketDate(name) {
+      if (!name) return;
+      let key = ticketDateMap[name] ? name : Object.keys(ticketDateMap).find(function (k) { return k.indexOf(name) !== -1 || name.indexOf(k) !== -1; });
+      const text = key ? ticketDateMap[key] : '';
+      if (!text) return;
+      eventDateInput.value = text;
+      const m = text.match(/(\d{4})年(\d{2})月(\d{2})日/);
+      if (m) { dateYearSelect.value = m[1]; dateMonthSelect.value = m[2]; dateDaySelect.value = m[3]; }
     }
 
     function showtimeForTicket(name) {
@@ -563,6 +594,7 @@
         eventTicketTypeInput.value = ticketTypeSelect.value;
         // チケットを変えたら、そのチケットの開場・開演に切り替える(TIGETもチケットごとの時刻を表示する)
         applyShowtime(showtimeForTicket(ticketTypeSelect.value));
+        applyTicketDate(ticketTypeSelect.value);
         goLink.classList.add('disabled');
       }
     });
@@ -792,6 +824,7 @@
           eventTicketTypeInput.value = ticketNames[0];
           ticketTypeSelect.value = ticketNames[0];
           applyShowtime(showtimeForTicket(ticketNames[0]));
+          applyTicketDate(ticketNames[0]);
           gotCount++;
         } else if (ticketNames.length > 1) {
           // 古い値が残っていると選択済みに見えて紛らわしいので一旦空にする
