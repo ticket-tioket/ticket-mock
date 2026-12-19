@@ -15,7 +15,7 @@
     var data = JSON.parse(text);
     var id = String(text.length) + ':' + (function (s) { var h = 5381; for (var j = 0; j < s.length; j++) h = ((h << 5) + h + s.charCodeAt(j)) | 0; return h; })(text);
     if (localStorage.getItem('tigetShareId') !== id) {
-      var keys = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor"];
+      var keys = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor"];
       keys.forEach(function (k) { if (data[k] != null) localStorage.setItem(k, data[k]); else localStorage.removeItem(k); });
       localStorage.setItem('tigetAdmitted', data.initialAdmitted === '1' ? '1' : '');
       localStorage.setItem('tigetShareId', id);
@@ -2564,6 +2564,15 @@ body.entry-loading-open {
 <div class="entry-loading-spinner"></div>
 </div>
 <script>
+/* 入場受付ボタン(入場済み)の色。指定が無ければチケット画面の色(本物どおり) */
+window.applyAdmittedButtonColor = function () {
+  try {
+    var c = (localStorage.getItem('tigetAdmittedButtonColor') || '').trim();
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) document.documentElement.style.setProperty('--ticket-admitted-color', c);
+  } catch (e) {}
+};
+</script>
+<script>
 /* もぎった後の時計の丸の色(試験機能。本物は変わらない)。不要なら、この<script>と、applyAdmittedClockColor の呼び出しを削除 */
 window.applyAdmittedClockColor = function () {
   try {
@@ -2574,7 +2583,6 @@ window.applyAdmittedClockColor = function () {
     r.setProperty('--ticket-clock-bg', c);
     r.setProperty('--ticket-clock-shadow', '0 0 0 3px ' + c);
     r.setProperty('--ticket-clock-track', c);
-    r.setProperty('--ticket-admitted-color', c);
   } catch (e) {}
 };
 </script>
@@ -2954,6 +2962,7 @@ window.applyAdmittedClockColor = function () {
       root.setProperty('--ticket-clock-track', tigetColor);
     }
     if (window.applyAdmittedClockColor) window.applyAdmittedClockColor();
+    if (window.applyAdmittedButtonColor) window.applyAdmittedButtonColor();
 
     if (eventTicketType && eventTicketType.trim() !== '' && modalTicketType) {
       modalTicketType.textContent = eventTicketType;

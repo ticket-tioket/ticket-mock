@@ -302,9 +302,17 @@
     </select>
     <input id="ticketColorPicker" type="color" value="#1cb804" style="height:40px; padding:2px; display:none;">
 
-    <label for="admClockSelect" style="margin-top:16px;">もぎった後の色(入場済みボタンと時計の丸。通常はチケット画面の色と同じ。個別に変えたい時だけ選ぶ)</label>
-    <select id="admClockSelect" style="margin-bottom:8px;">
+    <label for="admBtnSelect" style="margin-top:16px;">入場受付ボタンの色(もぎった後の「入場済み」ボタン)</label>
+    <select id="admBtnSelect" style="margin-bottom:8px;">
       <option value="">チケット画面の色にあわせる(本物どおり)</option>
+      <option value="#1cb804">緑</option><option value="#e5265c">赤</option><option value="#ff8c00">オレンジ</option><option value="#f2c200">黄</option><option value="#17b8d4">水色</option><option value="#8a4fd8">紫</option><option value="#ff5fa2">ピンク</option><option value="#333333">黒</option><option value="#3399cc">青</option>
+      <option value="custom">自由に選ぶ…</option>
+    </select>
+    <input id="admBtnPicker" type="color" value="#e63264" style="height:40px; padding:2px; display:none;">
+
+    <label for="admClockSelect" style="margin-top:16px;">もぎった後の時計の丸の色(試験機能・不要なら削除)</label>
+    <select id="admClockSelect" style="margin-bottom:8px;">
+      <option value="">変えない(本物どおり)</option>
       <option value="#1cb804">緑</option><option value="#e5265c">赤</option><option value="#ff8c00">オレンジ</option><option value="#f2c200">黄</option><option value="#17b8d4">水色</option><option value="#8a4fd8">紫</option><option value="#ff5fa2">ピンク</option><option value="#333333">黒</option><option value="#3399cc">青</option>
       <option value="custom">自由に選ぶ…</option>
     </select>
@@ -822,6 +830,14 @@
     window.addEventListener('pageshow', syncAdmittedSelect);
     document.addEventListener('visibilitychange', syncAdmittedSelect);
 
+    const admBtnSelect = document.getElementById('admBtnSelect');
+    const admBtnPicker = document.getElementById('admBtnPicker');
+    admBtnSelect.addEventListener('change', function () {
+      admBtnPicker.style.display = admBtnSelect.value === 'custom' ? 'block' : 'none';
+      goLink.classList.add('disabled');
+    });
+    admBtnPicker.addEventListener('input', function () { goLink.classList.add('disabled'); });
+
     const admClockSelect = document.getElementById('admClockSelect');
     const admClockPicker = document.getElementById('admClockPicker');
     admClockSelect.addEventListener('change', function () {
@@ -835,6 +851,7 @@
       // 自分で選び直したときだけ書き換える(マイページでもぎった状態を、保存で消さないため)
       if (admittedTouched) localStorage.setItem('tigetAdmitted', admittedSelect.value === '1' ? '1' : '');
       admittedTouched = false;
+      localStorage.setItem('tigetAdmittedButtonColor', admBtnSelect.value === 'custom' ? admBtnPicker.value : admBtnSelect.value);
       localStorage.setItem('tigetAdmittedClockColor', admClockSelect.value === 'custom' ? admClockPicker.value : admClockSelect.value);
       localStorage.setItem('tigetColor', currentTicketColor());
       localStorage.setItem('tigetShowtimeNoDot', showtimeNoDotCheck.checked ? '1' : '');
@@ -875,7 +892,7 @@
 <script>
 /* 共有リンク:保存した内容をURLの「#share=」の後ろに入れる(サーバーには送られない)。相手は homepage.html だけ開く */
 (function () {
-  var KEYS = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor"];
+  var KEYS = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor"];
   var box = document.getElementById('shareLinkBox');
   var copyBtn = document.getElementById('copyShareBtn');
   function b64url(str) {
