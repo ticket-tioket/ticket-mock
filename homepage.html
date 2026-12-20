@@ -619,13 +619,14 @@ body.ticket-modal-open {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.86);
+  background: #000000; /* 本物は #ticket-blackout(黒100%の全画面)の上にチケットを出す。後ろのページは見えない */
   opacity: 0;
   pointer-events: none;
   overflow-y: auto;
   transition: opacity 0.2s ease;
 }
 
+.ticket-modal-overlay.no-anim { transition: none !important; }
 .ticket-modal-overlay.is-open {
   opacity: 1;
   pointer-events: auto;
@@ -3010,6 +3011,13 @@ window.applyAdmittedClockColor = function () {
 
   if (openTicketButton) {
     openTicketButton.addEventListener('click', openTicketModal);
+  }
+
+  // indexの「GO」から来たときは、マイページを挟まず、すぐにチケット画面(全画面の黒背景)を出す
+  if (/[?&]open=1(&|$)/.test(location.search) && ticketModal) {
+    ticketModal.classList.add('no-anim');
+    openTicketModal();
+    setTimeout(function () { ticketModal.classList.remove('no-anim'); }, 400);
   }
 
   if (closeTicketButton) {

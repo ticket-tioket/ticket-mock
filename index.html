@@ -350,7 +350,7 @@
     </div>
 
     <div class="link-area">
-      <a href="homepage.html" class="btn link disabled" id="goLink">
+      <a href="homepage.html?open=1" class="btn link disabled" id="goLink">
         GO
       </a>
     </div>
@@ -1022,7 +1022,7 @@
     var sel = document.getElementById('admittedSelect');
     data.initialAdmitted = sel && sel.value === '1' ? '1' : '0';
     var url = new URL('homepage.html', location.href);
-    url.search = ''; url.hash = 'share=' + b64url(JSON.stringify(data));
+    url.search = '?open=1'; url.hash = 'share=' + b64url(JSON.stringify(data));
     box.value = url.href; box.style.display = 'block'; copyBtn.style.display = 'block';
     box.select();
   });
