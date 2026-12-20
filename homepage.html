@@ -2598,9 +2598,84 @@ body.entry-loading-open {
 </div>
 </div></section>
 <!-- 2枚目：事前アンケート -->
-
+<section class="ticket-slide survey-slide" data-slide-index="1"><div class="ticket-sheet">
+<div class="survey-title">事前アンケート</div>
+<div class="survey-row">
+<p class="survey-label">お目当てのグループ</p>
+<p class="survey-value is-bold" id="displaySurveyGroup">点染テンセイ少女。</p>
 </div>
-
+<div class="survey-row">
+<p class="survey-label">電話番号</p>
+<p class="survey-value" id="displaySurveyPhone">090-1921-6544</p>
+</div>
+<div class="survey-row">
+<p class="survey-label">住所</p>
+<p class="survey-value" id="displaySurveyAddress">〒102-8353 東京都千代田区六番町4番地5 SME六番町ビル</p>
+</div>
+<div class="survey-row">
+<p class="survey-label">氏名</p>
+<p class="survey-value" id="displaySurveyName">高橋 拓真</p>
+</div>
+</div></section>
+<!-- 3枚目：リセール手続 -->
+<section class="ticket-slide resale-slide" data-slide-index="2"><div class="ticket-sheet">
+<p class="ticket-guide-message">
+            分配で受け取ったチケットは<br>
+            リセール手続を行うことができません。
+          </p>
+<button class="resale-action-button" disabled="" type="button">
+<span>リセールする</span>
+<span class="resale-action-arrow">›</span>
+</button>
+<p class="resale-caution">
+            本券は購入者の氏名、連絡先を確認のうえ、販売しております。
+            主催者の同意のない有償譲渡を禁じます。
+          </p>
+</div></section>
+<!-- 4枚目：再分配不可 -->
+<section class="ticket-slide redistribute-slide" data-slide-index="3"><div class="ticket-sheet">
+<p class="ticket-guide-message">
+            分配で受け取ったチケットは<br>
+            再分配することができません。
+          </p>
+</div></section>
+</div>
+<!-- 固定アイコン：スライドしても位置は変わらない -->
+<nav aria-label="チケット情報の切り替え" class="ticket-bottom-icons">
+<button aria-label="チケット画面" class="ticket-round-icon is-active" data-slide-target="0" type="button">
+<svg fill="none" viewBox="0 0 48 48">
+<rect height="22" stroke-width="2" width="32" x="8" y="13"></rect>
+<line stroke-width="2" x1="15" x2="26" y1="20" y2="20"></line>
+<line stroke-width="2" x1="15" x2="32" y1="26" y2="26"></line>
+</svg>
+</button>
+<button aria-label="リセール画面" class="ticket-round-icon" data-slide-target="2" type="button">
+<svg fill="none" viewBox="0 0 48 48">
+<path d="M15 18C18 12 26 10 32 14C34 15 36 17 37 20" stroke-linecap="round" stroke-width="2"></path>
+<path d="M37 14V20H31" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M33 30C30 36 22 38 16 34C14 33 12 31 11 28" stroke-linecap="round" stroke-width="2"></path>
+<path d="M11 34V28H17" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</button>
+<button aria-label="事前アンケート画面" class="ticket-round-icon" data-slide-target="1" type="button">
+<svg fill="none" viewBox="0 0 48 48">
+<line stroke-width="2" x1="18" x2="37" y1="15" y2="15"></line>
+<line stroke-width="2" x1="18" x2="37" y1="24" y2="24"></line>
+<line stroke-width="2" x1="18" x2="37" y1="33" y2="33"></line>
+<rect height="4" stroke-width="2" width="4" x="10" y="12"></rect>
+<rect height="4" stroke-width="2" width="4" x="10" y="21"></rect>
+<rect height="4" stroke-width="2" width="4" x="10" y="30"></rect>
+</svg>
+</button>
+<button aria-label="再分配画面" class="ticket-round-icon" data-slide-target="3" type="button">
+<svg fill="none" viewBox="0 0 48 48">
+<rect height="28" stroke-width="2" width="28" x="10" y="10"></rect>
+<line stroke-width="2" x1="17" x2="31" y1="17" y2="17"></line>
+<line stroke-width="2" x1="17" x2="34" y1="23" y2="23"></line>
+<line stroke-width="2" x1="17" x2="28" y1="29" y2="29"></line>
+</svg>
+</button>
+</nav>
 </div>
 <div class="ticket-nav" id="ticketNav" hidden><a class="ticket-nav-btn ticket-nav-btn--disable" id="ticketNavPrev" href="#">＜</a><a class="ticket-nav-btn ticket-nav-btn--disable" id="ticketNavNext" href="#">＞</a></div>
 <div class="entry-confirm-overlay" id="countEditModal">
