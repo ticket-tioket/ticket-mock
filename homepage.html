@@ -3355,17 +3355,26 @@ reflectSavedEvent();
 
   window.tigetMarkAdmitted = function () { var m = getMap(); m[window.tigetIdx || 0] = 1; saveMap(m); };
 
+  // 時計の丸の「もぎる前」の色:チケット画面の色が指定されていればその色、無ければ本物どおり(黒)
   function resetClockColor() {
-    var r = document.documentElement.style;
-    r.removeProperty('--ticket-clock-bg'); r.removeProperty('--ticket-clock-shadow'); r.removeProperty('--ticket-clock-track');
+    var r = document.documentElement.style, c = '';
+    try { c = (localStorage.getItem('tigetColor') || '').trim(); } catch (e) {}
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) {
+      r.setProperty('--ticket-clock-bg', c);
+      r.setProperty('--ticket-clock-shadow', '0 0 0 3px ' + c);
+      r.setProperty('--ticket-clock-track', c);
+    } else {
+      r.removeProperty('--ticket-clock-bg'); r.removeProperty('--ticket-clock-shadow'); r.removeProperty('--ticket-clock-track');
+    }
   }
   function renderState() {
     var adm = admittedOf(window.tigetIdx || 0);
     try { localStorage.setItem('tigetAdmitted', adm ? '1' : ''); } catch (e) {}
     var btn = document.querySelector('.ticket-entry-button');
     if (btn) {
+      resetClockColor();
       if (adm) { applyAdmittedState(); }
-      else { btn.classList.remove('is-entered'); btn.textContent = '入場受付'; resetClockColor(); }
+      else { btn.classList.remove('is-entered'); btn.textContent = '入場受付'; }
     }
     if (window.tigetRefreshQr) window.tigetRefreshQr(adm);
   }
