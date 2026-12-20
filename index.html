@@ -964,6 +964,7 @@
       localStorage.setItem('tigetAdmissionMode', admissionModeSelect.value);
       // 保存すると、選択のとおりになる(標準は「もぎり前」)
       localStorage.setItem('tigetAdmitted', admittedSelect.value === '1' ? '1' : '');
+      localStorage.removeItem('tigetAdmittedMap'); // 枚ごとのもぎり状態は、保存で選択どおりにそろえ直す
       admittedTouched = false;
       localStorage.setItem('tigetMonkeyEffect', monkeySelect.value);
       localStorage.setItem('tigetAdmittedButtonColor', admBtnSelect.value === 'custom' ? admBtnPicker.value : admBtnSelect.value);
@@ -1007,7 +1008,7 @@
 <script>
 /* 共有リンク:保存した内容をURLの「#share=」の後ろに入れる(サーバーには送られない)。相手は homepage.html だけ開く */
 (function () {
-  var KEYS = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect"];
+  var KEYS = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect", "tigetTicketCount"];
   var box = document.getElementById('shareLinkBox');
   var copyBtn = document.getElementById('copyShareBtn');
   function b64url(str) {

@@ -15,9 +15,9 @@
     var data = JSON.parse(text);
     var id = String(text.length) + ':' + (function (s) { var h = 5381; for (var j = 0; j < s.length; j++) h = ((h << 5) + h + s.charCodeAt(j)) | 0; return h; })(text);
     if (localStorage.getItem('tigetShareId') !== id) {
-      var keys = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect"];
+      var keys = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect", "tigetTicketCount"];
       keys.forEach(function (k) { if (data[k] != null) localStorage.setItem(k, data[k]); else localStorage.removeItem(k); });
-      localStorage.setItem('tigetAdmitted', data.initialAdmitted === '1' ? '1' : '');
+      localStorage.setItem('tigetAdmitted', data.initialAdmitted === '1' ? '1' : ''); localStorage.removeItem('tigetAdmittedMap');
       localStorage.setItem('tigetShareId', id);
     }
     history.replaceState(null, '', location.pathname + location.search); // 住所欄から内容を消す
@@ -2288,6 +2288,13 @@ body.entry-loading-open {
 .c-dlg .adm-btn:hover { opacity: 0.6; }
 .c-dlg .adm-btn.negative-color { border: solid 1px #808080; background-color: transparent; color: #808080; }
 .c-dlg .adm-btn.close-color { border: none; background-color: transparent; color: #808080; }
+
+/* 複数枚:カードの下に「＜ ＞」(本物は白文字14px・左右20px、端は灰色)。出ているときはカードを少し低くする */
+.ticket-nav { position: relative; z-index: 3; height: 50px; padding: 15px; text-align: center; }
+.ticket-nav[hidden] { display: none; }
+.ticket-nav-btn { font-size: 14px; margin: 0 20px; color: #fff; text-decoration: none; }
+.ticket-nav-btn--disable { color: gray; pointer-events: none; }
+.ticket-modal-overlay.has-nav .ticket-card-stage { height: clamp(335px, calc(100svh - 270px), 570px); }
 </style>
 </head>
 <body class="">
@@ -2670,6 +2677,25 @@ body.entry-loading-open {
 </button>
 </nav>
 </div>
+<div class="ticket-nav" id="ticketNav" hidden><a class="ticket-nav-btn ticket-nav-btn--disable" id="ticketNavPrev" href="#">＜</a><a class="ticket-nav-btn ticket-nav-btn--disable" id="ticketNavNext" href="#">＞</a></div>
+<div class="entry-confirm-overlay" id="countEditModal">
+<div class="entry-confirm-box c-dlg">
+<div class="c-dlg__header">
+<h2 class="c-dlg__title">チケットの枚数</h2>
+<button class="c-dlg__close" id="countEditCloseButton" type="button">×</button>
+</div>
+<div class="c-dlg__body text-center">
+<p>整理番号は、いまの番号から1ずつ増えた連番になります。</p>
+<input id="countEditInput" type="number" inputmode="numeric" min="1" max="30" style="width:100%; box-sizing:border-box; padding:10px; font-size:16px; text-align:center; border:1px solid #ccc; border-radius:6px;">
+</div>
+<div class="c-dlg__actions">
+<div class="u-col u-gap-sm">
+<button class="adm-btn" id="countEditSaveButton" type="button">変更する</button>
+<button class="adm-btn negative-color" id="countEditCancelButton" type="button">キャンセル</button>
+</div>
+</div>
+</div>
+</div>
 <div class="entry-confirm-overlay" id="seatEditModal">
 <div class="entry-confirm-box c-dlg">
 <div class="c-dlg__header">
@@ -2831,6 +2857,7 @@ window.applyAdmittedClockColor = function () {
 
   function openTicketModal() {
     updateTicketClock();
+    if (window.tigetRefreshTicket) window.tigetRefreshTicket();
 
     if (ticketModal) {
       ticketModal.classList.add('is-open');
@@ -3013,6 +3040,7 @@ window.applyAdmittedClockColor = function () {
       // チケットを取得し直して表示する(本体の callback → showTicket)
       setTimeout(function () {
         try { localStorage.setItem('tigetAdmitted', '1'); } catch (e) {}
+        if (window.tigetMarkAdmitted) window.tigetMarkAdmitted();
         if (monkeyOn && monkeyOverlay) {
           // 黒い画面に猿をフェードイン(0.4秒)→約2秒表示→フェードアウトして、裏で用意したチケットを見せる
           monkeyOverlay.classList.add('is-open');
@@ -3041,24 +3069,29 @@ window.applyAdmittedClockColor = function () {
   }
 
 
+  // 末尾の数字を d だけ増やす(桁数はそろえる)。数字が無ければ、d>0 のとき「 番号」を付ける
+  function numShift(str, d) {
+    str = String(str || '');
+    var m = /(\d+)(\D*)$/.exec(str);
+    if (!m) return d > 0 ? str + ' ' + (d + 1) : str;
+    var n = Math.max(0, parseInt(m[1], 10) + d);
+    var t = String(n);
+    while (t.length < m[1].length) t = '0' + t;
+    return str.slice(0, m.index) + t + m[2];
+  }
+  window.numShift = numShift;
+  window.tigetIdx = 0;
+
   function reflectSavedTicketNumber() {
-  const savedNumber = localStorage.getItem('userInput');
-
-  const displayReceptionNumber = document.getElementById('displayReceptionNumber');
-  const displayTicketSeat = document.getElementById('displayTicketSeat');
-
-  if (!savedNumber || savedNumber.trim() === '') {
-    return;
+    var displayReceptionNumber = document.getElementById('displayReceptionNumber');
+    var displayTicketSeat = document.getElementById('displayTicketSeat');
+    if (window.__seatDefault == null && displayTicketSeat) window.__seatDefault = displayTicketSeat.textContent;
+    var saved = '';
+    try { saved = (localStorage.getItem('userInput') || '').trim(); } catch (e) {}
+    var base = saved || window.__seatDefault || '';
+    if (displayReceptionNumber && saved) displayReceptionNumber.textContent = saved;
+    if (displayTicketSeat && base) displayTicketSeat.textContent = numShift(base, window.tigetIdx || 0);
   }
-
-  if (displayReceptionNumber) {
-    displayReceptionNumber.textContent = savedNumber;
-  }
-
-  if (displayTicketSeat) {
-    displayTicketSeat.textContent = savedNumber;
-  }
-}
 
   function reflectSavedProfile() {
     const displayOrganizerName = document.getElementById('displayOrganizerName');
@@ -3180,8 +3213,9 @@ reflectSavedTicketNumber();
     function saveSeat() {
       var v = seatInput.value.trim();
       if (!v) { closeSeat(); return; }
-      try { localStorage.setItem('userInput', v); } catch (e) {}
+      try { localStorage.setItem('userInput', numShift(v, -(window.tigetIdx || 0))); } catch (e) {}
       reflectSavedTicketNumber();
+      if (window.tigetRefreshQr) window.tigetRefreshQr();
       closeSeat();
     }
     document.getElementById('seatEditSaveButton').addEventListener('click', saveSeat);
@@ -3281,6 +3315,105 @@ reflectSavedEvent();
   if (modal) new MutationObserver(function () { place(); }).observe(modal, { attributes: true, attributeFilter: ['class'] });
 
   apply();
+  window.tigetRefreshQr = function (adm) { if (typeof adm === 'boolean') admitted = adm; apply(); };
+})();
+</script>
+
+<script>
+/* 複数枚のチケット:カードの下部を3回タップで枚数を選ぶ → 整理番号は連番。「＜ ＞」で切り替え。もぎりは1枚ずつ別々 */
+(function () {
+  var KEY_COUNT = 'tigetTicketCount', KEY_MAP = 'tigetAdmittedMap';
+  var modal = document.getElementById('ticketModal');
+  var stage = document.querySelector('.ticket-card-stage');
+  var nav = document.getElementById('ticketNav');
+  var prev = document.getElementById('ticketNavPrev');
+  var next = document.getElementById('ticketNavNext');
+  if (!modal || !stage || !nav) return;
+
+  function getCount() { var n = 1; try { n = parseInt(localStorage.getItem(KEY_COUNT), 10); } catch (e) {} return n >= 1 ? Math.min(n, 30) : 1; }
+  function getMap() {
+    var m = null;
+    try { m = JSON.parse(localStorage.getItem(KEY_MAP)); } catch (e) {}
+    if (!m || typeof m !== 'object') {
+      // 初めて:index で「もぎり後」にしていれば、全部もぎり済みから始める
+      m = {};
+      try { if (localStorage.getItem('tigetAdmitted') === '1') for (var i = 0; i < getCount(); i++) m[i] = 1; } catch (e) {}
+      saveMap(m);
+    }
+    return m;
+  }
+  function saveMap(m) { try { localStorage.setItem(KEY_MAP, JSON.stringify(m)); } catch (e) {} }
+  function admittedOf(i) { return getMap()[i] === 1; }
+
+  window.tigetMarkAdmitted = function () { var m = getMap(); m[window.tigetIdx || 0] = 1; saveMap(m); };
+
+  function resetClockColor() {
+    var r = document.documentElement.style;
+    r.removeProperty('--ticket-clock-bg'); r.removeProperty('--ticket-clock-shadow'); r.removeProperty('--ticket-clock-track');
+  }
+  function renderState() {
+    var adm = admittedOf(window.tigetIdx || 0);
+    try { localStorage.setItem('tigetAdmitted', adm ? '1' : ''); } catch (e) {}
+    var btn = document.querySelector('.ticket-entry-button');
+    if (btn) {
+      if (adm) { applyAdmittedState(); }
+      else { btn.classList.remove('is-entered'); btn.textContent = '入場受付'; resetClockColor(); }
+    }
+    if (window.tigetRefreshQr) window.tigetRefreshQr(adm);
+  }
+  function renderNav() {
+    var n = getCount(), i = window.tigetIdx || 0;
+    nav.hidden = n <= 1;
+    modal.classList.toggle('has-nav', n > 1);
+    prev.classList.toggle('ticket-nav-btn--disable', i <= 0);
+    next.classList.toggle('ticket-nav-btn--disable', i >= n - 1);
+  }
+  function show(i) {
+    var n = getCount();
+    window.tigetIdx = Math.max(0, Math.min(n - 1, i));
+    reflectSavedTicketNumber();
+    renderState();
+    renderNav();
+    if (typeof goToSlide === 'function') goToSlide(0, false);
+    if (typeof animateTicketDetail === 'function') animateTicketDetail();
+  }
+  window.tigetRefreshTicket = function () { window.tigetIdx = Math.min(window.tigetIdx || 0, getCount() - 1); reflectSavedTicketNumber(); renderState(); renderNav(); };
+  prev.addEventListener('click', function (e) { e.preventDefault(); if ((window.tigetIdx || 0) > 0) show(window.tigetIdx - 1); });
+  next.addEventListener('click', function (e) { e.preventDefault(); if ((window.tigetIdx || 0) < getCount() - 1) show(window.tigetIdx + 1); });
+
+  // ---- 3回タップで枚数を選ぶ(カードの下部:丸アイコンの帯と、その下の外側) ----
+  var cm = document.getElementById('countEditModal');
+  var ci = document.getElementById('countEditInput');
+  function closeCount() { cm.classList.remove('is-open'); }
+  function saveCount() {
+    var n = parseInt(ci.value, 10);
+    if (!(n >= 1)) { closeCount(); return; }
+    n = Math.min(n, 30);
+    try { localStorage.setItem(KEY_COUNT, String(n)); } catch (e) {}
+    closeCount();
+    show(Math.min(window.tigetIdx || 0, n - 1));
+  }
+  document.getElementById('countEditSaveButton').addEventListener('click', saveCount);
+  document.getElementById('countEditCancelButton').addEventListener('click', closeCount);
+  document.getElementById('countEditCloseButton').addEventListener('click', closeCount);
+  ci.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveCount(); });
+  var taps = 0, timer = null;
+  modal.addEventListener('click', function (e) {
+    if (e.target.closest('button, a, input, .entry-confirm-overlay, .ticket-modal-close')) return;
+    var r = stage.getBoundingClientRect();
+    if (e.clientY < r.bottom - 70) return;
+    taps++;
+    clearTimeout(timer);
+    timer = setTimeout(function () { taps = 0; }, 500);
+    if (taps >= 3) {
+      taps = 0; clearTimeout(timer);
+      ci.value = getCount();
+      cm.classList.add('is-open');
+      setTimeout(function () { ci.focus(); ci.select(); }, 50);
+    }
+  });
+
+  window.tigetRefreshTicket();
 })();
 </script>
 
