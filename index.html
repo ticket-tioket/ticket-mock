@@ -287,6 +287,15 @@
       <option value="1">もぎり後(入場済み)</option>
     </select>
 
+    <div id="shotBox" style="margin-top:16px; padding:12px; border:1px solid #ddd; border-radius:6px; background:#fafafa;">
+      <div style="font-weight:bold; margin-bottom:4px;">スクショから自動設定</div>
+      <div style="font-size:12px; color:#666; margin-bottom:8px;">本物のチケット画面のスクリーンショットを選ぶと、色(チケット画面・時計・入場受付ボタン)と時計のレールの有無・色を読み取って、下の欄に入れます。入れたあと「保存」を押してください。</div>
+      <input id="shotFile" type="file" accept="image/*" style="width:100%; margin-bottom:8px;">
+      <label style="display:flex; align-items:center; gap:8px; font-weight:normal; font-size:13px; margin-bottom:6px;">
+        <input id="shotOcr" type="checkbox" style="width:auto;"> 整理番号の文字も読み取る(時間がかかる・うまく読めないことがあります)
+      </label>
+      <div id="shotResult" style="font-size:13px; line-height:1.7;"></div>
+    </div>
     <label for="ticketColorSelect" style="margin-top:16px;">チケット画面の色(入場受付ボタンと上の時計の丸)</label>
     <select id="ticketColorSelect" style="margin-bottom:8px;">
       <option value="">標準(青)</option>
@@ -984,6 +993,190 @@
     attachEyedropper(admBtnPicker, admBtnSelect);
     attachEyedropper(admClockPicker, admClockSelect);
     attachEyedropper(railColorPicker, railColorSelect);
+
+    // ---- スクショから自動設定 ----
+    // 色:画像の中から「入場受付ボタン(白で囲まれた横長の一色の四角)」と「左上の時計の丸(一色の円)」を探して色を読む。
+    // レール:丸の縁を一周して、丸と違う色(白い回転する弧は除く)があれば「あり」とその色。
+    (function () {
+      const fileEl = document.getElementById('shotFile');
+      const resEl = document.getElementById('shotResult');
+      const ocrEl = document.getElementById('shotOcr');
+      const hex2 = n => ('0' + n.toString(16)).slice(-2);
+      const toHex = c => '#' + hex2(c[0]) + hex2(c[1]) + hex2(c[2]);
+      const dist = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+      const luma = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+      const isWhite = c => c[0] > 235 && c[1] > 235 && c[2] > 235;
+
+      function analyze(img) {
+        const sc = Math.min(1, 700 / img.naturalWidth);
+        const W = Math.round(img.naturalWidth * sc), H = Math.round(img.naturalHeight * sc);
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(img, 0, 0, W, H);
+        const d = cx.getImageData(0, 0, W, H).data;
+        const px = (x, y) => { x = Math.max(0, Math.min(W - 1, x | 0)); y = Math.max(0, Math.min(H - 1, y | 0)); const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+        const TOL = 7;
+        function runs(y, minLen, x0, x1) {
+          const out = []; let x = x0;
+          while (x < x1) {
+            const base = px(x, y); let x2 = x + 1;
+            while (x2 < x1 && dist(px(x2, y), base) <= TOL) x2++;
+            if (x2 - x >= minLen) out.push({ x: x, len: x2 - x, c: base });
+            x = x2;
+          }
+          return out;
+        }
+        const out = { W: W, H: H, scale: sc };
+
+        // 1) 入場受付ボタン:白で左右を囲まれた、幅が画面の半分以上の一色の帯
+        const rows = [];
+        for (let y = Math.round(H * 0.12); y < Math.round(H * 0.85); y++) {
+          runs(y, Math.round(W * 0.5), 0, W).forEach(function (r) {
+            if (r.x < W * 0.02 || r.x + r.len > W * 0.98) return;
+            if (isWhite(r.c)) return;
+            if (!isWhite(px(r.x - 4, y)) || !isWhite(px(r.x + r.len + 4, y))) return;
+            rows.push({ y: y, x: r.x, len: r.len, c: r.c });
+          });
+        }
+        let groups = [];
+        rows.forEach(function (r) {
+          const g = groups.find(function (g) { return dist(g.c, r.c) <= 8 && r.y - g.last <= Math.round(H * 0.03); });
+          if (g) { g.last = r.y; g.n++; g.len = Math.max(g.len, r.len); } else groups.push({ c: r.c, first: r.y, last: r.y, n: 1, len: r.len });
+        });
+        groups = groups.filter(function (g) { return g.last - g.first >= H * 0.02; }).sort(function (a, b) { return b.n * b.len - a.n * a.len; });
+        if (groups.length) { const g = groups[0]; out.button = { c: g.c, top: g.first, bottom: g.last }; }
+
+        // 2) 時計の丸:ボタンより上の左側にある、一色の円
+        const limitY = out.button ? out.button.top : Math.round(H * 0.5);
+        const buckets = [];
+        for (let y = 0; y < limitY; y++) {
+          runs(y, Math.round(W * 0.06), 0, Math.round(W * 0.45)).forEach(function (r) {
+            if (r.len > W * 0.3) return;
+            let b = buckets.find(function (b) { return dist(b.c, r.c) <= 8; });
+            if (!b) { b = { c: r.c, rows: 0, top: y, bot: y, max: 0, mx: 0 }; buckets.push(b); }
+            b.rows++; b.bot = y;
+            if (r.len > b.max) { b.max = r.len; b.mx = r.x + r.len / 2; }
+          });
+        }
+        const cand = buckets.filter(function (b) { return b.max >= W * 0.08 && b.rows >= 0.4 * b.max && b.rows <= 1.7 * b.max && !isWhite(b.c); })
+          .sort(function (a, b) {
+            // 円に近い(行数≒幅)ものを優先。ボタンと同じ色ならさらに優先
+            const sa = Math.abs(a.rows / a.max - 1) - (out.button && dist(a.c, out.button.c) <= 14 ? 0.5 : 0);
+            const sb = Math.abs(b.rows / b.max - 1) - (out.button && dist(b.c, out.button.c) <= 14 ? 0.5 : 0);
+            return sa - sb;
+          });
+        if (cand.length) {
+          const b = cand[0];
+          const R = Math.max(b.max / 2, (b.bot - b.top) / 2);
+          out.clock = { c: b.c, cx: b.mx, cy: (b.top + b.bot) / 2, R: R };
+          // 3) レール:縁のあたりを一周して調べる
+          const samples = [];
+          for (let a = 0; a < 360; a += 4) {
+            const t = a * Math.PI / 180;
+            samples.push(px(b.mx + Math.cos(t) * R * 0.94, out.clock.cy + Math.sin(t) * R * 0.94));
+          }
+          const non = samples.filter(function (c) { return !isWhite(c); });
+          const cl = [];
+          non.forEach(function (c) { const g = cl.find(function (g) { return dist(g.c, c) <= 14; }); if (g) g.n++; else cl.push({ c: c, n: 1 }); });
+          cl.sort(function (a, b) { return b.n - a.n; });
+          if (cl.length && cl[0].n >= non.length * 0.5) {
+            out.rail = dist(cl[0].c, b.c) <= 18 ? { has: false } : { has: true, c: cl[0].c };
+          }
+        }
+        out.canvas = cv;
+        return out;
+      }
+
+      function setColor(selectEl, pickerEl, hex) {
+        selectEl.value = 'custom'; pickerEl.value = hex;
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        pickerEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      function setNone(selectEl) { selectEl.value = ''; selectEl.dispatchEvent(new Event('change', { bubbles: true })); }
+      function chip(c) { return '<span style="display:inline-block; width:14px; height:14px; vertical-align:middle; border:1px solid #999; border-radius:3px; background:' + c + ';"></span> <code>' + c + '</code>'; }
+
+      function apply(r) {
+        const lines = [];
+        const btn = r.button ? toHex(r.button.c) : null;
+        const clk = r.clock ? toHex(r.clock.c) : null;
+        const main = btn || clk;
+        if (main) {
+          setColor(document.getElementById('ticketColorSelect'), document.getElementById('ticketColorPicker'), main);
+          lines.push('チケット画面の色(入場受付ボタン): ' + chip(main));
+          setNone(document.getElementById('admBtnSelect'));
+        } else {
+          lines.push('ボタンと時計の色: 見つかりませんでした(画面全体が写っているスクショか確認してください)');
+        }
+        if (r.clock) {
+          if (btn && dist(r.button.c, r.clock.c) > 12) { setColor(admClockSelect, admClockPicker, clk); lines.push('時計の丸の色(ボタンと別の色): ' + chip(clk)); }
+          else { setNone(admClockSelect); lines.push('時計の丸の色: ボタンと同じ(自動)'); }
+        } else if (main) {
+          lines.push('時計の丸: 一色の丸が見つからないため、変えていません(黒い半透明の丸のときは「変えない」のままで本物どおりです)');
+        }
+        if (r.rail) {
+          if (!r.rail.has) { railModeSelect.value = '0'; lines.push('時計のレール: なし(丸の縁が丸と同じ色)'); }
+          else {
+            railModeSelect.value = '1';
+            const rc = toHex(r.rail.c);
+            if (dist(r.rail.c, [122, 122, 122]) <= 14) { railColorSelect.value = ''; railColorSelect.dispatchEvent(new Event('change', { bubbles: true })); lines.push('時計のレール: あり・灰色'); }
+            else { setColor(railColorSelect, railColorPicker, rc); lines.push('時計のレール: あり・' + chip(rc)); }
+          }
+          railModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        } else if (r.clock) {
+          lines.push('時計のレール: 判別できませんでした(いまの設定のままです)');
+        }
+        goLink.classList.add('disabled');
+        resEl.innerHTML = lines.join('<br>') + '<br><b>→ 内容を確認して、下の「保存」を押してください。</b><div id="shotOcrOut"></div>';
+      }
+
+      // 文字(整理番号)の読み取り:できる範囲で。Tesseract.js をネットから読み込む(初回だけ時間がかかる)
+      async function ocrSeat(r) {
+        const out = document.getElementById('shotOcrOut');
+        out.innerHTML = '<br>文字を読み取り中…(初回は言語データのダウンロードで1分ほどかかることがあります)';
+        try {
+          if (!window.Tesseract) {
+            await new Promise(function (ok, ng) {
+              const sc = document.createElement('script');
+              sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+              sc.onload = ok; sc.onerror = function () { ng(new Error('load')); };
+              document.head.appendChild(sc);
+            });
+          }
+          const top = r.button ? r.button.bottom : Math.round(r.H * 0.4);
+          const crop = document.createElement('canvas');
+          const ch = Math.round(r.H * 0.2);
+          crop.width = r.W; crop.height = ch;
+          crop.getContext('2d').drawImage(r.canvas, 0, top, r.W, ch, 0, 0, r.W, ch);
+          const res = await window.Tesseract.recognize(crop, 'jpn+eng');
+          const lines = (res.data.lines || []).filter(function (l) { return l.text.trim(); });
+          // 一番文字が大きい行(整理番号は太くて大きい)
+          lines.sort(function (a, b) { return (b.bbox.y1 - b.bbox.y0) - (a.bbox.y1 - a.bbox.y0); });
+          const t = lines.length ? lines[0].text.replace(/\s+/g, '').trim() : '';
+          if (!t) { out.innerHTML = '<br>整理番号の文字は読み取れませんでした。'; return; }
+          out.innerHTML = '<br>整理番号の候補: <b>' + t.replace(/</g, '&lt;') + '</b> <button type="button" id="shotUseSeat" style="width:auto; padding:4px 10px;">この番号を入れる</button>(間違っていたら、整理番号の欄で直してください)';
+          document.getElementById('shotUseSeat').addEventListener('click', function () { input.value = t; goLink.classList.add('disabled'); });
+        } catch (e) {
+          out.innerHTML = '<br>文字の読み取りは使えませんでした(ネットにつながっていないなど)。色の設定は入れてあります。';
+        }
+      }
+
+      fileEl.addEventListener('change', function () {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f) return;
+        resEl.textContent = '読み取り中…';
+        const url = URL.createObjectURL(f);
+        const img = new Image();
+        img.onload = function () {
+          let r;
+          try { r = analyze(img); } catch (e) { resEl.textContent = '読み取りに失敗しました。'; URL.revokeObjectURL(url); return; }
+          URL.revokeObjectURL(url);
+          apply(r);
+          if (ocrEl.checked) ocrSeat(r);
+        };
+        img.onerror = function () { resEl.textContent = '画像を開けませんでした。'; };
+        img.src = url;
+      });
+    })();
 
     saveAllBtn.addEventListener('click', function () {
       localStorage.setItem('tigetAdmissionMode', admissionModeSelect.value);
