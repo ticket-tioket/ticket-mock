@@ -15,7 +15,7 @@
     var data = JSON.parse(text);
     var id = String(text.length) + ':' + (function (s) { var h = 5381; for (var j = 0; j < s.length; j++) h = ((h << 5) + h + s.charCodeAt(j)) | 0; return h; })(text);
     if (localStorage.getItem('tigetShareId') !== id) {
-      var keys = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect", "tigetTicketCount"];
+      var keys = ["userInput", "userName", "userGroup", "userPhone", "userAddress", "eventTitle", "eventDate", "eventShowtime", "eventImage", "eventVenue", "eventVenueMapUrl", "eventTicketType", "tigetColor", "tigetShowtimeNoDot", "tigetAdmissionMode", "tigetAdmittedClockColor", "tigetAdmittedButtonColor", "tigetMonkeyEffect", "tigetTicketCount", "tigetClockRail", "tigetClockRailColor"];
       keys.forEach(function (k) { if (data[k] != null) localStorage.setItem(k, data[k]); else localStorage.removeItem(k); });
       localStorage.setItem('tigetAdmitted', data.initialAdmitted === '1' ? '1' : ''); localStorage.removeItem('tigetAdmittedMap');
       localStorage.setItem('tigetShareId', id);
@@ -1770,8 +1770,8 @@ body.entry-loading-open {
   height: 74px;
   border-radius: 50%;
   background: transparent;
-  /* 白い1/4の弧だけが時計回りに2秒で1回転。軌跡(輪)の色は表示しない */
-  border: solid 3px transparent;
+  /* 白い1/4の弧が時計回りに2秒で1回転。丸が黒っぽいときだけ、灰色のレール(輪)を出す(--ticket-clock-rail) */
+  border: solid 3px var(--ticket-clock-rail, transparent);
   border-right-color: #ffffff;
   animation: ticketClockSpin 2s linear infinite;
 }
@@ -2763,6 +2763,32 @@ window.applyAdmittedButtonColor = function () {
 };
 </script>
 <script>
+/* 時計の丸が黒っぽい色のときは、灰色のレール(丸の縁の線)を残す。明るい色のときは丸と同じ色(レールは見えない) */
+window.tigetTrackFor = function (c) { return c; };
+(function () {
+  function apply() {
+    var clock = document.querySelector('.ticket-clock');
+    if (!clock) return;
+    var m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(getComputedStyle(clock).backgroundColor);
+    if (!m) return;
+    var luma = 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3];
+    var root = document.documentElement.style;
+    var mode = '', col = '';
+    try { mode = localStorage.getItem('tigetClockRail') || ''; col = (localStorage.getItem('tigetClockRailColor') || '').trim(); } catch (e) {}
+    if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(col)) col = '#7a7a7a';
+    // 「出さない」=なし / 「いつも出す」=常にあり / 自動=丸が黒っぽいときだけ。色は指定がなければ灰色
+    var on = mode === '1' || (mode !== '0' && luma < 70);
+    if (on) root.setProperty('--ticket-clock-rail', col); else root.removeProperty('--ticket-clock-rail');
+  }
+  window.tigetApplyRail = apply;
+  var busy = false;
+  new MutationObserver(function () { if (busy) return; busy = true; apply(); busy = false; })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+  document.addEventListener('DOMContentLoaded', apply);
+  window.addEventListener('load', apply);
+})();
+</script>
+<script>
 /* 時計の丸の色(もぎる前も後も。試験機能。本物は変わらない)。不要なら、この<script>と、applyAdmittedClockColor の呼び出しを削除 */
 window.applyAdmittedClockColor = function () {
   try {
@@ -2771,7 +2797,7 @@ window.applyAdmittedClockColor = function () {
     var r = document.documentElement.style;
     r.setProperty('--ticket-clock-bg', c);
     r.setProperty('--ticket-clock-shadow', '0 0 0 3px ' + c);
-    r.setProperty('--ticket-clock-track', c);
+    r.setProperty('--ticket-clock-track', window.tigetTrackFor(c));
   } catch (e) {}
 };
 </script>
@@ -3178,7 +3204,7 @@ window.applyAdmittedClockColor = function () {
       root.setProperty('--ticket-color', tigetColor);
       root.setProperty('--ticket-clock-bg', tigetColor);
       root.setProperty('--ticket-clock-shadow', '0 0 0 3px ' + tigetColor);
-      root.setProperty('--ticket-clock-track', tigetColor);
+      root.setProperty('--ticket-clock-track', window.tigetTrackFor(tigetColor));
     }
     if (window.applyAdmittedClockColor) window.applyAdmittedClockColor();
     if (window.applyAdmittedButtonColor) window.applyAdmittedButtonColor();
@@ -3361,7 +3387,7 @@ reflectSavedEvent();
     if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) {
       r.setProperty('--ticket-clock-bg', c);
       r.setProperty('--ticket-clock-shadow', '0 0 0 3px ' + c);
-      r.setProperty('--ticket-clock-track', c);
+      r.setProperty('--ticket-clock-track', window.tigetTrackFor(c));
     } else {
       r.removeProperty('--ticket-clock-bg'); r.removeProperty('--ticket-clock-shadow'); r.removeProperty('--ticket-clock-track');
     }    if (window.applyAdmittedClockColor) window.applyAdmittedClockColor();
