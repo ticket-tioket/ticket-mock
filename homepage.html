@@ -2296,6 +2296,8 @@ body.entry-loading-open {
 .ticket-nav-btn { font-size: 14px; margin: 0 20px; color: #fff; text-decoration: none; }
 .ticket-nav-btn--disable { color: gray; pointer-events: none; }
 .ticket-modal-overlay.has-nav .ticket-card-stage { height: clamp(335px, calc(100svh - 270px), 570px); }
+/* 会場リンクの色: 本物の実機スクショで #3399cc を確認 */
+.ticket-venue, .ticket-venue a, #modalVenueLink { color: #3399cc !important; }
 </style>
 </head>
 <body class="">
@@ -2591,7 +2593,7 @@ body.entry-loading-open {
 <p class="ticket-date-main" id="modalEventDate">2026年09月19日（土）</p>
 <p class="ticket-open-time" id="modalShowtime">・開場 09:45／開演 10:15</p>
 <p class="ticket-venue">
-  <a id="modalVenueLink" href="javascript:void(0);" target="_blank" style="color:inherit; text-decoration:none;">
+  <a id="modalVenueLink" href="javascript:void(0);" target="_blank" style="text-decoration:none;">
   <span id="modalVenueName">1000 CLUB</span>
   <svg class="ticket-pin-real" xmlns="http://www.w3.org/2000/svg" width="10" height="14.29" viewBox="0 0 10 14.29" aria-hidden="true"><g><path fill="#999" d="M5,0A5,5,0,0,0,0,5c0,3.75,5,9.29,5,9.29S10,8.75,10,5A5,5,0,0,0,5,0ZM5,6A2,2,0,1,1,7,4,2,2,0,0,1,5,6Z"></path></g></svg>
   </a>
